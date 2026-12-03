@@ -122,8 +122,11 @@
         .summary-card.masuk .val { color: var(--blue); }
         .summary-card.infaq .val { color: var(--purple); }
         .summary-card.keluar .val { color: var(--danger); }
+        .summary-card.cash .val { color: #15803d; }
+        .summary-card.bank .val { color: #0369a1; }
         .summary-card.saldo-akhir { background: var(--green-light); border-color: rgba(39, 174, 96, 0.3); }
         .summary-card.saldo-akhir .val { color: var(--green-dark); font-size: 18px; }
+        .payment-method-label { display: inline-block; margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 700; }
 
         .page-header {
             flex-shrink: 0;
@@ -372,6 +375,14 @@
 
         .modal-overlay.active .modal-card { transform: scale(1); }
 
+        .modal-card > form {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
         .modal-header {
             flex-shrink: 0;
             padding: 14px 18px;
@@ -394,9 +405,14 @@
         }
 
         .btn-close-modal:hover { background: #f0f3f5; color: var(--ink); }
-        .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; }
+        .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
 
         .field { margin-bottom: 12px; }
+
+        .infaq-form .field { min-width: 0; margin-bottom: 8px; }
+        .infaq-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 12px; }
+        .infaq-period-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); gap: 6px; }
+        .infaq-form label { margin-bottom: 3px; font-size: 11px; }
 
         label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; color: var(--ink); }
         label span.req { color: var(--danger); }
@@ -415,6 +431,8 @@
         }
 
         textarea { min-height: 60px; resize: vertical; }
+        .infaq-form input, .infaq-form select { min-width: 0; min-height: 36px; padding: 6px 9px; }
+        .infaq-form textarea { min-height: 40px; }
 
         input:focus, select:focus, textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(39, 174, 96, .12); }
 
@@ -572,8 +590,16 @@
                 <label>Pengeluaran</label>
                 <div class="val" id="summary-keluar">Rp 0</div>
             </div>
+            <div class="summary-card cash">
+                <label>Saldo Cash</label>
+                <div class="val" id="summary-saldo-cash">Rp 0</div>
+            </div>
+            <div class="summary-card bank">
+                <label>Saldo Bank (Non-Cash)</label>
+                <div class="val" id="summary-saldo-bank">Rp 0</div>
+            </div>
             <div class="summary-card saldo-akhir">
-                <label>Total Saldo Akhir</label>
+                <label>Grand Total Saldo</label>
                 <div class="val" id="summary-saldo-akhir">Rp 0</div>
             </div>
         </section>
@@ -672,6 +698,13 @@
                         <input id="reg-pihak" type="text" maxlength="120" placeholder="Nama pemberi dana" required>
                     </div>
                     <div class="field">
+                        <label for="reg-metode">Metode / Sumber Dana <span class="req">*</span></label>
+                        <select id="reg-metode" required>
+                            <option value="Tunai">Cash / Tunai</option>
+                            <option value="Transfer">Transfer / Bank (Non-Cash)</option>
+                        </select>
+                    </div>
+                    <div class="field">
                         <label for="reg-nominal">Nominal Transaksi (Rp) <span class="req">*</span></label>
                         <input id="reg-nominal" type="number" min="1" placeholder="Contoh: 150000" required>
                     </div>
@@ -697,37 +730,68 @@
                 <button type="button" class="btn-close-modal close-infaq-modal">&times;</button>
             </div>
 
-            <form id="infaq-form" novalidate>
+            <form id="infaq-form" class="infaq-form" novalidate>
                 <div class="modal-body">
                     <div class="message" id="infaq-modal-alert" hidden></div>
 
-                    <div class="field">
-                        <label for="infaq-tanggal">Tanggal <span class="req">*</span></label>
-                        <input id="infaq-tanggal" type="date" required>
+                    <div class="infaq-grid">
+                        <div class="field">
+                            <label for="infaq-tanggal">Tanggal <span class="req">*</span></label>
+                            <input id="infaq-tanggal" type="date" required>
+                        </div>
+                        <div class="field">
+                            <label>Periode Pembayaran <span class="req">*</span></label>
+                            <div class="infaq-period-grid">
+                                <select id="infaq-bulan" aria-label="Bulan pembayaran" required>
+                                    <option value="1">Januari</option>
+                                    <option value="2">Februari</option>
+                                    <option value="3">Maret</option>
+                                    <option value="4">April</option>
+                                    <option value="5">Mei</option>
+                                    <option value="6">Juni</option>
+                                    <option value="7">Juli</option>
+                                    <option value="8">Agustus</option>
+                                    <option value="9">September</option>
+                                    <option value="10">Oktober</option>
+                                    <option value="11">November</option>
+                                    <option value="12">Desember</option>
+                                </select>
+                                <select id="infaq-tahun" aria-label="Tahun pembayaran" required></select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="infaq-grid">
+                        <div class="field">
+                            <label for="infaq-santri">Nama Santri <span class="req">*</span></label>
+                            <select id="infaq-santri" required>
+                                <!-- Diisi via Supabase -->
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="infaq-nominal">Nominal Infaq (Rp) <span class="req">*</span></label>
+                            <input id="infaq-nominal" type="number" min="1" placeholder="Contoh: 50000" required>
+                        </div>
                     </div>
                     <div class="field">
-                        <label for="infaq-santri">Nama Santri <span class="req">*</span></label>
-                        <select id="infaq-santri" required>
-                            <!-- Diisi via Supabase -->
+                        <label for="infaq-metode">Metode Pembayaran <span class="req">*</span></label>
+                        <select id="infaq-metode" required>
+                            <option value="Tunai">Cash / Tunai</option>
+                            <option value="Transfer">Transfer / Bank (Non-Cash)</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label for="infaq-nominal">Nominal Infaq (Rp) <span class="req">*</span></label>
-                        <input id="infaq-nominal" type="number" min="1" placeholder="Contoh: 50000" required>
-                    </div>
-                    <div class="field">
-                        <label for="infaq-penerima">Penerima Infaq (Asatidz / Pengurus) <span class="req">*</span></label>
+                        <label for="infaq-penerima">Penerima Infaq (Asatidz) <span class="req">*</span></label>
                         <select id="infaq-penerima" required>
-                            <option value="">-- Pilih Penerima --</option>
-                            <option value="Ust. Ahmad Fauzi (Pengasuh)">Ust. Ahmad Fauzi (Pengasuh)</option>
-                            <option value="Ust. Ridwan (Bendahara)">Ust. Ridwan (Bendahara)</option>
-                            <option value="Ustdzh. Siti Maryam">Ustdzh. Siti Maryam</option>
-                            <option value="Pengurus Yayasan / Admin">Pengurus Yayasan / Admin</option>
+                            <option value="">-- Pilih Asatidz --</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label for="infaq-keterangan">Keterangan / Uraian</label>
-                        <textarea id="infaq-keterangan" placeholder="Contoh: Infaq harian / sedekah subuh (opsional)"></textarea>
+                        <label for="infaq-keterangan">Keterangan Otomatis</label>
+                        <input id="infaq-keterangan" type="text" readonly>
+                    </div>
+                    <div class="field">
+                        <label for="infaq-catatan-tambahan">Catatan Tambahan (Opsional)</label>
+                        <input id="infaq-catatan-tambahan" type="text" placeholder="Contoh: Dibayar melalui transfer">
                     </div>
                 </div>
 
@@ -868,16 +932,17 @@
             return window.createSifahmiReceiptJpg(item);
         }
 
-        function downloadReceiptJpg(blob, item) {
-            const link = document.createElement("a");
+        function receiptFileName(item) {
             const safeId = String(item.id).replace(/[^a-zA-Z0-9_-]/g, "");
-            const url = URL.createObjectURL(blob);
-            link.href = url;
-            link.download = `Kwitansi-KW-KAS-${safeId}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return `Kwitansi-KW-KAS-${safeId}.jpg`;
+        }
+
+        async function downloadReceiptJpg(blob, item) {
+            return window.downloadSifahmiReceiptJpg({
+                blob,
+                fileName: receiptFileName(item),
+                title: `Kwitansi KW-KAS-${item.id}`,
+            });
         }
 
         function santriNisFromDonatur(donatur) {
@@ -911,28 +976,24 @@
             }
         }
 
-        async function shareReceiptJpg(item) {
+        async function shareReceiptJpg(item, whatsappUrl = "") {
             const blob = await createReceiptJpg(item);
-            const safeId = String(item.id).replace(/[^a-zA-Z0-9_-]/g, "");
-            const fileName = `Kwitansi-KW-KAS-${safeId}.jpg`;
-            if (typeof File === "function" && navigator.share && navigator.canShare) {
-                const file = new File([blob], fileName, { type: "image/jpeg" });
-                if (navigator.canShare({ files: [file] })) {
-                    try {
-                        await navigator.share({
-                            files: [file],
-                            title: `Kwitansi KW-KAS-${item.id}`,
-                            text: receiptMessage(item),
-                        });
-                        return;
-                    } catch (error) {
-                        if (error.name === "AbortError") return;
-                        throw error;
-                    }
-                }
+            const fileName = receiptFileName(item);
+            const message = receiptMessage(item);
+            const fallbackUrl = whatsappUrl || `https://wa.me/?text=${encodeURIComponent(message)}`;
+            const result = await window.shareSifahmiReceiptJpg({
+                blob,
+                fileName,
+                title: `Kwitansi KW-KAS-${item.id}`,
+                text: message,
+                whatsappUrl: fallbackUrl,
+                openWhatsAppOnWebFallback: false,
+            });
+            if (result?.fallback === "whatsapp-url") {
+                showGlobalAlert("Berbagi file gagal, membuka WhatsApp dengan pesan kwitansi.", "success");
+            } else if (result?.fallback === "web-download") {
+                showGlobalAlert("JPG diunduh. Buka tautan WhatsApp pada nota lalu lampirkan file JPG sebelum mengirim.", "success");
             }
-            downloadReceiptJpg(blob, item);
-            showGlobalAlert("JPG diunduh. Buka tautan WhatsApp pada nota lalu lampirkan file JPG sebelum mengirim.", "success");
         }
 
         function showGlobalAlert(msg, kind) {
@@ -957,6 +1018,14 @@
             alertBox.hidden = false;
         }
 
+        function getKasErrorMessage(error) {
+            const message = error?.message || "Terjadi kesalahan saat menyimpan transaksi.";
+            if (/metode.*(?:column|schema cache)|(?:column|schema cache).*metode/i.test(message)) {
+                return "Kolom metode belum tersedia. Jalankan supabase/migrations/20261203150000_add_buku_kas_metode.sql di Supabase SQL Editor, lalu coba lagi.";
+            }
+            return message;
+        }
+
         // Populasikan Dropdown Santri Langsung dari Database Supabase
         async function populateSantriDropdown() {
             const select = document.getElementById("infaq-santri");
@@ -979,6 +1048,34 @@
                 select.appendChild(optUmum);
             } catch (err) {
                 select.innerHTML = `<option value="Hamba Allah / Donatur Umum">Hamba Allah / Donatur Umum</option>`;
+            }
+        }
+
+        async function populateAsatidzDropdown() {
+            const select = document.getElementById("infaq-penerima");
+            select.replaceChildren(new Option("Memuat daftar asatidz...", ""));
+            select.disabled = true;
+            select.dataset.loadState = "loading";
+
+            try {
+                const teachers = await supabaseFetch("profiles?select=nama_lengkap&role=eq.Asatidz&order=nama_lengkap.asc");
+                if (!Array.isArray(teachers)) throw new Error("Data asatidz dari database tidak valid.");
+
+                const names = teachers
+                    .map(teacher => String(teacher.nama_lengkap || "").trim())
+                    .filter(Boolean);
+                select.replaceChildren(new Option(
+                    names.length ? "-- Pilih Asatidz --" : "Belum ada akun asatidz",
+                    ""
+                ));
+                names.forEach(name => select.add(new Option(name, name)));
+                select.disabled = names.length === 0;
+                select.dataset.loadState = names.length ? "ready" : "empty";
+            } catch (error) {
+                select.replaceChildren(new Option("Gagal memuat daftar asatidz", ""));
+                select.disabled = true;
+                select.dataset.loadState = "error";
+                showInfaqModalAlert(`Gagal memuat daftar asatidz: ${error.message}`, "error");
             }
         }
 
@@ -1014,36 +1111,49 @@
 
         async function calculateBalances(allData) {
             const [targetYear, targetMonth] = selectedYearMonth.split('-').map(Number);
-            const startOfSelectedMonth = new Date(targetYear, targetMonth - 1, 1);
+            const selectedMonth = `${targetYear}-${String(targetMonth).padStart(2, "0")}`;
 
             let saldoAwalBulanLalu = 0;
             let totalMasukBulanIni = 0;
             let totalInfaqBulanIni = 0;
             let totalKeluarBulanIni = 0;
+            let saldoCash = 0;
+            let saldoBank = 0;
 
             allData.forEach(item => {
-                const itemDate = new Date(item.tanggal);
+                const itemMonth = String(item.tanggal || "").slice(0, 7);
                 const itemNominal = Number(item.nominal);
+                if (!/^\d{4}-\d{2}$/.test(itemMonth) || !Number.isFinite(itemNominal)) return;
 
-                if (itemDate < startOfSelectedMonth) {
+                if (itemMonth < selectedMonth) {
                     if (item.jenis === "MASUK" || item.jenis === "INFAQ") {
                         saldoAwalBulanLalu += itemNominal;
                     } else if (item.jenis === "KELUAR") {
                         saldoAwalBulanLalu -= itemNominal;
                     }
-                } else if (itemDate.getFullYear() === targetYear && (itemDate.getMonth() + 1) === targetMonth) {
+                } else if (itemMonth === selectedMonth) {
                     if (item.jenis === "MASUK") totalMasukBulanIni += itemNominal;
                     else if (item.jenis === "INFAQ") totalInfaqBulanIni += itemNominal;
                     else if (item.jenis === "KELUAR") totalKeluarBulanIni += itemNominal;
                 }
+
+                if (itemMonth <= selectedMonth) {
+                    const isOutflow = item.jenis === "KELUAR";
+                    const isInflow = item.jenis === "MASUK" || item.jenis === "INFAQ";
+                    const saldoDelta = isOutflow ? -itemNominal : isInflow ? itemNominal : 0;
+                    if (item.metode === "Transfer") saldoBank += saldoDelta;
+                    else saldoCash += saldoDelta;
+                }
             });
 
-            const totalSaldoAkhir = saldoAwalBulanLalu + totalMasukBulanIni + totalInfaqBulanIni - totalKeluarBulanIni;
+            const totalSaldoAkhir = saldoCash + saldoBank;
 
             document.getElementById("summary-saldo-awal").textContent = formatRupiah(saldoAwalBulanLalu);
             document.getElementById("summary-masuk").textContent = formatRupiah(totalMasukBulanIni);
             document.getElementById("summary-infaq").textContent = formatRupiah(totalInfaqBulanIni);
             document.getElementById("summary-keluar").textContent = formatRupiah(totalKeluarBulanIni);
+            document.getElementById("summary-saldo-cash").textContent = formatRupiah(saldoCash);
+            document.getElementById("summary-saldo-bank").textContent = formatRupiah(saldoBank);
             document.getElementById("summary-saldo-akhir").textContent = formatRupiah(totalSaldoAkhir);
 
             return { saldoAwalBulanLalu };
@@ -1123,7 +1233,7 @@
                         <td><span class="badge-type ${badgeClass}">${jenisLabel}</span></td>
                         <td><strong>${escapeHtml(item.donatur || "-")}</strong></td>
                         <td>${escapeHtml(item.penerima || item.kategori || "-")}</td>
-                        <td>${escapeHtml(item.keterangan || "-")}</td>
+                        <td>${escapeHtml(item.keterangan || "-")}<br><small class="payment-method-label">${item.metode === "Transfer" ? "TRANSFER · BANK / NON-CASH" : "CASH / TUNAI"}</small></td>
                         <td style="text-align: right;" class="${amountClass}">${prefixNominal}${formatRupiah(item.nominal)}</td>
                         <td style="text-align: center;">
                             <button class="btn-action-receipt" type="button" data-receipt-id="${escapeHtml(item.id)}">Nota</button>
@@ -1169,7 +1279,7 @@
                     return;
                 }
                 try {
-                    downloadReceiptJpg(await createReceiptJpg(item), item);
+                    await downloadReceiptJpg(await createReceiptJpg(item), item);
                 } catch (error) {
                     showGlobalAlert(error.message, "error");
                 }
@@ -1177,14 +1287,16 @@
             }
             const shareButton = event.target.closest("[data-share-receipt]");
             if (shareButton) {
+                const receiptRow = shareButton.closest(".receipt-row");
                 const item = cachedTransactions.find(transaction =>
-                    String(transaction.id) === shareButton.closest(".receipt-row").dataset.transactionId);
+                    String(transaction.id) === receiptRow.dataset.transactionId);
                 if (!item) {
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
                     return;
                 }
                 try {
-                    await shareReceiptJpg(item);
+                    const whatsappUrl = receiptRow.querySelector("[data-whatsapp-link]")?.href || "";
+                    await shareReceiptJpg(item, whatsappUrl);
                 } catch (error) {
                     showGlobalAlert(error.message, "error");
                 }
@@ -1257,9 +1369,37 @@
         function openInfaqModal() {
             document.getElementById("infaq-form").reset();
             document.getElementById("infaq-tanggal").valueAsDate = new Date();
+            initializeInfaqPeriod();
+            updateInfaqDescription();
             populateSantriDropdown();
             document.getElementById("infaq-modal-alert").hidden = true;
             infaqModal.classList.add("active");
+            populateAsatidzDropdown();
+        }
+
+        function initializeInfaqPeriod() {
+            const month = document.getElementById("infaq-bulan");
+            const year = document.getElementById("infaq-tahun");
+            const now = new Date();
+            month.value = String(now.getMonth() + 1);
+            if (year.options.length === 0) {
+                for (let value = now.getFullYear() - 5; value <= now.getFullYear() + 2; value++) {
+                    const option = document.createElement("option");
+                    option.value = String(value);
+                    option.textContent = String(value);
+                    year.appendChild(option);
+                }
+            }
+            year.value = String(now.getFullYear());
+        }
+
+        function updateInfaqDescription() {
+            const monthSelect = document.getElementById("infaq-bulan");
+            const monthName = monthSelect.options[monthSelect.selectedIndex]?.textContent || "";
+            const year = document.getElementById("infaq-tahun").value;
+            document.getElementById("infaq-keterangan").value = monthName && year
+                ? `Infaq Santri Bulan ${monthName} ${year}`
+                : "";
         }
 
         function closeInfaqModal() { infaqModal.classList.remove("active"); }
@@ -1276,6 +1416,8 @@
 
         document.querySelectorAll(".close-kas-modal").forEach(b => b.addEventListener("click", closeKasModal));
         document.querySelectorAll(".close-infaq-modal").forEach(b => b.addEventListener("click", closeInfaqModal));
+        document.getElementById("infaq-bulan").addEventListener("change", updateInfaqDescription);
+        document.getElementById("infaq-tahun").addEventListener("change", updateInfaqDescription);
 
         // Submit Form Kas Reguler
         document.getElementById("kas-form").addEventListener("submit", async function(e) {
@@ -1295,6 +1437,7 @@
                 penerima: document.getElementById("reg-jenis").value === "KELUAR"
                     ? document.getElementById("reg-pihak").value.trim()
                     : document.getElementById("reg-kategori").value,
+                metode: document.getElementById("reg-metode").value,
                 nominal: Number(document.getElementById("reg-nominal").value),
                 keterangan: document.getElementById("reg-keterangan").value.trim()
             };
@@ -1305,7 +1448,7 @@
                 renderKasTable();
                 showGlobalAlert("Transaksi berhasil disimpan. Nota digital tersedia pada tombol Nota di daftar transaksi.", "success");
             } catch (err) {
-                showKasModalAlert(err.message, "error");
+                showKasModalAlert(getKasErrorMessage(err), "error");
             } finally {
                 submitBtn.disabled = false;
             }
@@ -1314,6 +1457,14 @@
         // Submit Form Infaq
         document.getElementById("infaq-form").addEventListener("submit", async function(e) {
             e.preventDefault();
+            const receiverSelect = document.getElementById("infaq-penerima");
+            if (receiverSelect.disabled) {
+                const message = receiverSelect.dataset.loadState === "empty"
+                    ? "Belum ada akun asatidz di database."
+                    : "Daftar asatidz belum siap. Silakan coba lagi.";
+                showInfaqModalAlert(message, "error");
+                return;
+            }
             if (!this.reportValidity()) return;
 
             const submitBtn = document.getElementById("btn-submit-infaq");
@@ -1321,7 +1472,8 @@
 
             const santri = document.getElementById("infaq-santri").value;
             const nominal = Number(document.getElementById("infaq-nominal").value);
-            const notes = document.getElementById("infaq-keterangan").value.trim();
+            const notes = document.getElementById("infaq-catatan-tambahan").value.trim();
+            const description = document.getElementById("infaq-keterangan").value;
 
             const payload = {
                 tanggal: document.getElementById("infaq-tanggal").value,
@@ -1329,8 +1481,9 @@
                 kategori: "Infaq Santri",
                 donatur: santri,
                 penerima: document.getElementById("infaq-penerima").value,
+                metode: document.getElementById("infaq-metode").value,
                 nominal: nominal,
-                keterangan: notes ? `Infaq Santri: ${notes}` : "Infaq Santri"
+                keterangan: notes ? `${description} - ${notes}` : description
             };
 
             try {
@@ -1339,7 +1492,7 @@
                 renderKasTable();
                 showGlobalAlert(`Infaq ${santri} berhasil dicatat. Bukti penerimaan tersedia pada tombol Nota di daftar transaksi.`, "success");
             } catch (err) {
-                showInfaqModalAlert(err.message, "error");
+                showInfaqModalAlert(getKasErrorMessage(err), "error");
             } finally {
                 submitBtn.disabled = false;
             }

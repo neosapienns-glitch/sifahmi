@@ -47,38 +47,106 @@
         context.closePath();
     }
 
-    window.createSifahmiReceiptJpg = async function(item) {
-        const width = 1080;
-        const padding = 82;
-        const isExpense = item.jenis === "KELUAR";
-        const receiptNumber = `KW-KAS-${item.id}`;
-        const partyName = isExpense
-            ? (item.penerima && item.penerima !== item.kategori ? item.penerima : "-")
-            : String(item.donatur || "-").replace(/\s+\([^()]*\)\s*$/, "");
-        const paymentText = item.keterangan || item.kategori || "-";
-        const measureCanvas = document.createElement("canvas");
-        const measureContext = measureCanvas.getContext("2d");
-        if (!measureContext) throw new Error("Browser tidak dapat membuat gambar kwitansi.");
+    function loadCanvasImage(sources, timeoutMs = 2500) {
+        const candidates = (Array.isArray(sources) ? sources : [sources]).filter(Boolean);
+        if (!candidates.length || typeof Image !== "function") return Promise.resolve(null);
 
-        measureContext.font = "bold 27px Arial";
-        const wrappedParty = wrapText(measureContext, partyName, width - padding * 2 - 340);
-        measureContext.font = "bold 26px Arial";
-        const paymentLines = wrapText(measureContext, paymentText, width - padding * 2 - 340);
-        const rowStart = 340;
-        const partyHeight = Math.max(78, wrappedParty.length * 36 + 34);
-        const amountTop = rowStart + partyHeight + 34;
-        const paymentTop = amountTop + 112;
-        const paymentHeight = Math.max(78, paymentLines.length * 36 + 34);
-        const footerTop = Math.max(720, paymentTop + paymentHeight + 48);
-        const height = Math.max(1080, footerTop + 310);
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("Browser tidak dapat membuat gambar kwitansi.");
+        const tryLoad = (src) => new Promise((resolve) => {
+            const img = new Image();
+            let settled = false;
+            const finish = (result) => {
+                if (settled) return;
+                settled = true;
+                window.clearTimeout(timer);
+                img.onload = null;
+                img.onerror = null;
+                resolve(result);
+            };
+            const timer = window.setTimeout(() => finish(null), timeoutMs);
+            img.crossOrigin = "anonymous";
+            img.onload = () => finish(img.naturalWidth > 0 ? img : null);
+            img.onerror = () => finish(null);
+            img.src = src;
+        });
+
+        return (async () => {
+            for (const src of candidates) {
+                const loaded = await tryLoad(src);
+                if (loaded) return loaded;
+            }
+            return null;
+        })();
+    }
+
+    function dataUrlToBlob(dataUrl) {
+        const parts = String(dataUrl || "").split(",");
+        if (parts.length < 2) throw new Error("Data gambar tidak valid.");
+        const mimeMatch = parts[0].match(/data:([^;]+);base64/i);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const binary = atob(parts[1]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mime });
+    }
+
+    function canvasToJpgBlob(canvas) {
+        return new Promise((resolve, reject) => {
+            if (typeof canvas.toBlob === "function") {
+                try {
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            resolve(blob);
+                            return;
+                        }
+                        try {
+                            resolve(dataUrlToBlob(canvas.toDataURL("image/jpeg", 0.94)));
+                        } catch (fallbackError) {
+                            reject(fallbackError);
+                        }
+                    }, "image/jpeg", 0.94);
+                } catch (error) {
+                    reject(error);
+                }
+                return;
+            }
+            try {
+                resolve(dataUrlToBlob(canvas.toDataURL("image/jpeg", 0.94)));
+            } catch (error) {
+                reject(error);
+            }
+        });
+    }
+
+    function drawSifahmiReceipt(context, layout, logoImage) {
+        const {
+            width,
+            height,
+            padding,
+            isExpense,
+            receiptNumber,
+            wrappedParty,
+            paymentLines,
+            rowStart,
+            partyHeight,
+            amountTop,
+            paymentTop,
+            footerTop,
+            item,
+        } = layout;
 
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, width, height);
+
+        if (logoImage) {
+            try {
+                context.drawImage(logoImage, 36, 22, 78, 78);
+            } catch (error) {
+                // Abaikan gambar jika gagal digambar ke canvas
+            }
+        }
+
         context.textAlign = "center";
         context.fillStyle = "#166534";
         context.font = "bold 30px Arial";
@@ -220,12 +288,301 @@
         context.fillStyle = "#168f78";
         context.textAlign = "center";
         context.fillText(statusText, padding + statusWidth / 2, footerTop + 194);
+    }
 
+    window.createSifahmiReceiptJpg = async function(item) {
+        const width = 1080;
+        const padding = 82;
+        const isExpense = item.jenis === "KELUAR";
+        const receiptNumber = `KW-KAS-${item.id}`;
+        const partyName = isExpense
+            ? (item.penerima && item.penerima !== item.kategori ? item.penerima : "-")
+            : String(item.donatur || "-").replace(/\s+\([^()]*\)\s*$/, "");
+        const paymentText = item.keterangan || item.kategori || "-";
+        const measureCanvas = document.createElement("canvas");
+        const measureContext = measureCanvas.getContext("2d");
+        if (!measureContext) throw new Error("Browser tidak dapat membuat gambar kwitansi.");
+
+        measureContext.font = "bold 27px Arial";
+        const wrappedParty = wrapText(measureContext, partyName, width - padding * 2 - 340);
+        measureContext.font = "bold 26px Arial";
+        const paymentLines = wrapText(measureContext, paymentText, width - padding * 2 - 340);
+        const rowStart = 340;
+        const partyHeight = Math.max(78, wrappedParty.length * 36 + 34);
+        const amountTop = rowStart + partyHeight + 34;
+        const paymentTop = amountTop + 112;
+        const paymentHeight = Math.max(78, paymentLines.length * 36 + 34);
+        const footerTop = Math.max(720, paymentTop + paymentHeight + 48);
+        const height = Math.max(1080, footerTop + 310);
+
+        const logoSources = [item?.logoUrl, "./Logo.png", "./logo.png"].filter(Boolean);
+        const logoImage = await loadCanvasImage(logoSources);
+        const layout = {
+            width,
+            height,
+            padding,
+            isExpense,
+            receiptNumber,
+            wrappedParty,
+            paymentLines,
+            rowStart,
+            partyHeight,
+            amountTop,
+            paymentTop,
+            footerTop,
+            item,
+        };
+
+        const renderToBlob = async (withLogo) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Browser tidak dapat membuat gambar kwitansi.");
+            drawSifahmiReceipt(context, layout, withLogo ? logoImage : null);
+            return canvasToJpgBlob(canvas);
+        };
+
+        try {
+            return await renderToBlob(Boolean(logoImage));
+        } catch (error) {
+            if (logoImage) {
+                try {
+                    return await renderToBlob(false);
+                } catch (fallbackError) {
+                    throw new Error("Gambar kwitansi gagal dibuat.");
+                }
+            }
+            throw new Error("Gambar kwitansi gagal dibuat.");
+        }
+    };
+
+    window.isCapacitorNativePlatform = function() {
+        if (!window.Capacitor) return false;
+        if (typeof window.Capacitor.isNativePlatform === "function") {
+            return Boolean(window.Capacitor.isNativePlatform());
+        }
+        return typeof window.Capacitor.getPlatform === "function" && window.Capacitor.getPlatform() !== "web";
+    };
+
+    window.blobToSifahmiBase64 = function(blob) {
         return new Promise((resolve, reject) => {
-            canvas.toBlob(blob => {
-                if (blob) resolve(blob);
-                else reject(new Error("Gambar kwitansi gagal dibuat."));
-            }, "image/jpeg", 0.94);
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const result = String(reader.result || "");
+                const commaIndex = result.indexOf(",");
+                if (commaIndex === -1) {
+                    reject(new Error("Konversi gambar base64 gagal."));
+                    return;
+                }
+                const base64 = result.slice(commaIndex + 1).replace(/\s+/g, "");
+                if (!base64) {
+                    reject(new Error("Hasil konversi gambar base64 kosong."));
+                    return;
+                }
+                resolve(base64);
+            };
+            reader.onerror = () => reject(new Error("Gagal membaca data gambar JPG."));
+            reader.readAsDataURL(blob);
         });
+    };
+
+    let capacitorShareBusy = false;
+
+    function isShareCanceled(error) {
+        const msg = String(error?.message || error || "");
+        return error?.name === "AbortError" || /cancel/i.test(msg);
+    }
+
+    function isShareInProgressError(error) {
+        const msg = String(error?.message || error || "");
+        return /in progress/i.test(msg);
+    }
+
+    function openExternalUrlSafely(url) {
+        if (!url) return false;
+        const opened = window.open(url, "_blank", "noopener,noreferrer");
+        if (!opened) {
+            window.location.href = url;
+        }
+        return true;
+    }
+
+    function triggerWebDownload(blob, fileName) {
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function normalizeCapacitorFileUri(uri) {
+        const value = String(uri || "").trim();
+        if (!value) return "";
+        if (value.startsWith("file://")) return value;
+        if (value.startsWith("file:/")) return `file:///${value.slice(6).replace(/^\/+/, "")}`;
+        if (value.startsWith("/")) return `file://${value}`;
+        return value;
+    }
+
+    function getCapacitorPlugins() {
+        const plugins = window.Capacitor?.Plugins;
+        return {
+            Filesystem: plugins?.Filesystem || null,
+            Share: plugins?.Share || null,
+        };
+    }
+
+    async function writeReceiptToCapacitorCache(blob, fileName) {
+        const { Filesystem } = getCapacitorPlugins();
+        if (!Filesystem || typeof Filesystem.writeFile !== "function") {
+            throw new Error("Plugin Capacitor Filesystem tidak tersedia.");
+        }
+        const safeName = String(fileName || "struk.jpg").replace(/[^a-zA-Z0-9._-]/g, "_");
+        const finalName = /\.jpe?g$/i.test(safeName) ? safeName : `${safeName}.jpg`;
+        const base64Data = await window.blobToSifahmiBase64(blob);
+        const writeResult = await Filesystem.writeFile({
+            path: finalName,
+            data: base64Data,
+            directory: "CACHE",
+            recursive: true,
+        });
+        let uri = normalizeCapacitorFileUri(writeResult?.uri);
+        if (!uri && typeof Filesystem.getUri === "function") {
+            const uriResult = await Filesystem.getUri({
+                path: finalName,
+                directory: "CACHE",
+            });
+            uri = normalizeCapacitorFileUri(uriResult?.uri);
+        }
+        if (!uri || !uri.startsWith("file://")) {
+            throw new Error(`URI file cache tidak valid: ${uri || "(kosong)"}`);
+        }
+        return uri;
+    }
+
+    async function runCapacitorShare(Share, options) {
+        if (capacitorShareBusy) {
+            return { ok: false, inProgress: true };
+        }
+        capacitorShareBusy = true;
+        try {
+            await Share.share(options);
+            return { ok: true };
+        } finally {
+            capacitorShareBusy = false;
+        }
+    }
+
+    window.downloadSifahmiReceiptJpg = async function({ blob, fileName, title }) {
+        if (!blob || !fileName) throw new Error("Data gambar struk tidak tersedia.");
+        if (window.isCapacitorNativePlatform()) {
+            const { Share } = getCapacitorPlugins();
+            if (!Share || typeof Share.share !== "function") {
+                throw new Error("Plugin Capacitor Share tidak tersedia.");
+            }
+            const uri = await writeReceiptToCapacitorCache(blob, fileName);
+            try {
+                const res = await runCapacitorShare(Share, {
+                    title: title || fileName,
+                    files: [uri],
+                    dialogTitle: "Simpan atau Bagikan Struk JPG",
+                });
+                if (res.inProgress) return { saved: false, inProgress: true };
+                return { saved: true, method: "capacitor-share", uri };
+            } catch (error) {
+                if (isShareCanceled(error) || isShareInProgressError(error)) {
+                    return { saved: false, canceled: true };
+                }
+                throw error;
+            }
+        }
+        triggerWebDownload(blob, fileName);
+        return { saved: true, method: "web-download" };
+    };
+
+    window.shareSifahmiReceiptJpg = async function({
+        blob,
+        fileName,
+        title,
+        text,
+        whatsappUrl,
+        openWhatsAppOnWebFallback = false,
+    }) {
+        if (!blob || !fileName) throw new Error("Data gambar struk tidak tersedia.");
+
+        if (window.isCapacitorNativePlatform()) {
+            const { Share } = getCapacitorPlugins();
+            if (!Share || typeof Share.share !== "function") {
+                throw new Error("Plugin Capacitor Share tidak tersedia.");
+            }
+            const uri = await writeReceiptToCapacitorCache(blob, fileName);
+            const sharePayload = {
+                title: title || fileName,
+                files: [uri],
+                dialogTitle: "Kirim Struk via WhatsApp",
+            };
+            if (text && String(text).trim()) {
+                sharePayload.text = String(text).trim();
+            }
+            try {
+                const res = await runCapacitorShare(Share, sharePayload);
+                if (res.inProgress) return { shared: false, inProgress: true };
+                return { shared: true, method: "capacitor-share", uri };
+            } catch (error) {
+                if (isShareCanceled(error) || isShareInProgressError(error)) {
+                    return { shared: false, canceled: true };
+                }
+                if (sharePayload.text) {
+                    try {
+                        const retryPayload = {
+                            title: sharePayload.title,
+                            files: [uri],
+                            dialogTitle: sharePayload.dialogTitle,
+                        };
+                        const retryRes = await runCapacitorShare(Share, retryPayload);
+                        if (retryRes.inProgress) return { shared: false, inProgress: true };
+                        return { shared: true, method: "capacitor-share", uri };
+                    } catch (retryError) {
+                        if (isShareCanceled(retryError) || isShareInProgressError(retryError)) {
+                            return { shared: false, canceled: true };
+                        }
+                    }
+                }
+                if (whatsappUrl) {
+                    openExternalUrlSafely(whatsappUrl);
+                    return { shared: false, fallback: "whatsapp-url", error };
+                }
+                throw error;
+            }
+        }
+
+        if (typeof File === "function" && navigator.share && navigator.canShare) {
+            const file = new File([blob], fileName, { type: "image/jpeg" });
+            if (navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: title || fileName,
+                        text: text || "",
+                    });
+                    return { shared: true, method: "web-share" };
+                } catch (error) {
+                    if (isShareCanceled(error)) {
+                        return { shared: false, canceled: true };
+                    }
+                    throw error;
+                }
+            }
+        }
+
+        triggerWebDownload(blob, fileName);
+        if (openWhatsAppOnWebFallback && whatsappUrl) {
+            openExternalUrlSafely(whatsappUrl);
+        }
+        return { shared: false, fallback: "web-download" };
     };
 })();

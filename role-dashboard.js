@@ -313,30 +313,38 @@
             }
         });
 
-        document.getElementById("teacher-infaq-download").addEventListener("click", () => {
+        document.getElementById("teacher-infaq-download").addEventListener("click", async () => {
             if (!receiptBlob || !receiptItem) return;
-            const link = document.createElement("a");
-            link.href = receiptObjectUrl;
-            link.download = `Kwitansi-KW-KAS-${String(receiptItem.id).replace(/[^a-zA-Z0-9_-]/g, "")}.jpg`;
-            document.body.append(link);
-            link.click();
-            link.remove();
+            const fileName = `Kwitansi-KW-KAS-${String(receiptItem.id).replace(/[^a-zA-Z0-9_-]/g, "")}.jpg`;
+            try {
+                await window.downloadSifahmiReceiptJpg({
+                    blob: receiptBlob,
+                    fileName,
+                    title: `Kwitansi KW-KAS-${receiptItem.id}`,
+                });
+            } catch (error) {
+                showMessage(infaqMessage, `Struk tidak dapat disimpan: ${error.message}`, true);
+            }
         });
         document.getElementById("teacher-infaq-share").addEventListener("click", async () => {
             if (!receiptBlob || !receiptItem) return;
             const fileName = `Kwitansi-KW-KAS-${String(receiptItem.id).replace(/[^a-zA-Z0-9_-]/g, "")}.jpg`;
             const message = `Assalamu'alaikum, berikut bukti penerimaan ${receiptItem.kategori} dari ${receiptItem.donatur} sebesar Rp ${Number(receiptItem.nominal).toLocaleString("id-ID")} yang diterima oleh ${receiptItem.penerima}. Nomor kwitansi KW-KAS-${receiptItem.id}, tanggal ${receiptItem.tanggal}.`;
+            const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
             try {
-                if (typeof File === "function" && navigator.share && navigator.canShare) {
-                    const file = new File([receiptBlob], fileName, { type: "image/jpeg" });
-                    if (navigator.canShare({ files: [file] })) {
-                        await navigator.share({ files: [file], title: `Kwitansi KW-KAS-${receiptItem.id}`, text: message });
-                        return;
-                    }
+                const result = await window.shareSifahmiReceiptJpg({
+                    blob: receiptBlob,
+                    fileName,
+                    title: `Kwitansi KW-KAS-${receiptItem.id}`,
+                    text: message,
+                    whatsappUrl,
+                    openWhatsAppOnWebFallback: true,
+                });
+                if (result?.fallback === "whatsapp-url") {
+                    showMessage(infaqMessage, "Berbagi gambar gagal, membuka WhatsApp dengan pesan struk.");
+                } else if (result?.fallback === "web-download") {
+                    showMessage(infaqMessage, "JPG diunduh. Lampirkan file tersebut pada percakapan WhatsApp yang dibuka.");
                 }
-                document.getElementById("teacher-infaq-download").click();
-                window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-                showMessage(infaqMessage, "JPG diunduh. Lampirkan file tersebut pada percakapan WhatsApp yang dibuka.");
             } catch (error) {
                 if (error.name !== "AbortError") showMessage(infaqMessage, `Struk tidak dapat dibagikan: ${error.message}`, true);
             }
