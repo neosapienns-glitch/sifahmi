@@ -274,30 +274,35 @@
         .amount-out { color: #e74c3c; font-weight: 700; }
         .amount-saldo { color: #d35400; font-weight: 700; }
 
-        .btn-action-del {
-            padding: 4px 8px;
-            border: 1px solid #fadbd8;
-            background: #fdecea;
-            color: var(--danger);
-            border-radius: 6px;
+        .btn-action-edit {
+            display: inline-grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            color: #475569;
             cursor: pointer;
-            font-size: 11px;
-            font-weight: 600;
         }
-
-        .btn-action-del:hover { background: var(--danger); color: #fff; }
-        .btn-action-receipt {
-            padding: 6px 9px;
-            border: 1px solid #bbf7d0;
-            background: #e8f7ed;
+        .btn-action-edit:hover { border-color: var(--green); color: var(--green-dark); background: var(--green-light); }
+        .btn-action-edit svg { width: 16px; height: 16px; }
+        .receipt-donor-link {
+            padding: 0;
+            border: 0;
+            background: transparent;
             color: #166534;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 11px;
+            font: inherit;
             font-weight: 700;
-            margin-right: 4px;
+            text-align: left;
+            text-decoration: underline;
+            text-decoration-color: #bbf7d0;
+            text-underline-offset: 2px;
+            cursor: pointer;
         }
-        .btn-action-receipt:hover { background: #dcfce7; }
+        .receipt-donor-link:hover { color: #15803d; text-decoration-color: currentColor; }
+        .edit-delete-button { margin-right: auto; border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; }
+        .edit-delete-button:hover { background: #fee2e2; color: #991b1b; }
         .receipt-paper { max-width: 760px; margin: 0 auto; padding: 14px; color: #1f2937; font: 14px Arial, sans-serif; }
         .receipt-foundation { margin: 0; color: #166534; font-size: 19px; font-weight: 800; text-align: center; }
         .receipt-address { margin: 4px 0 14px; color: #475569; font-size: 11px; text-align: center; }
@@ -321,16 +326,53 @@
         .receipt-signature-line { display: block; border-top: 1px dashed #64748b; }
         .receipt-signature small { display: block; margin-top: 5px; color: #94a3b8; font-size: 10px; }
         .receipt-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-        .receipt-row td { padding: 14px; background: #f8fafc; }
+        .receipt-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(15, 23, 42, .72);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .2s ease, visibility .2s ease;
+        }
+        .receipt-modal-overlay.active { opacity: 1; visibility: visible; }
+        .receipt-modal-card {
+            display: flex;
+            flex-direction: column;
+            width: min(940px, 100%);
+            max-height: 96dvh;
+            overflow: hidden;
+            border-radius: 16px;
+            background: #f8fafc;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+        }
+        .receipt-modal-header {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--line);
+            background: #fff;
+        }
+        .receipt-modal-header h2 { font-size: 15px; }
+        .receipt-modal-content { overflow: auto; padding: 12px; }
+        .receipt-modal-content .receipt-paper { width: 100%; }
+        .receipt-modal-content .receipt-actions { padding-bottom: 4px; }
 
         @media print {
             body * { visibility: hidden !important; }
-            body.printing-receipt, body.printing-receipt * { visibility: hidden !important; }
-            body.printing-receipt .receipt-row.is-printing,
-            body.printing-receipt .receipt-row.is-printing * { visibility: visible !important; }
-            body.printing-receipt .receipt-row.is-printing { position: fixed; inset: 0; display: block !important; width: 100%; background: #fff; }
-            body.printing-receipt .receipt-row.is-printing td { display: block; border: 0; }
-            body.printing-receipt .receipt-paper { position: fixed; inset: 0; max-width: none; border: 0; }
+            body.printing-receipt .receipt-paper.is-printing,
+            body.printing-receipt .receipt-paper.is-printing * { visibility: visible !important; }
+            body.printing-receipt .receipt-modal-overlay { position: static; display: block; padding: 0; background: #fff; }
+            body.printing-receipt .receipt-modal-card { display: block; width: 100%; max-height: none; overflow: visible; border-radius: 0; box-shadow: none; }
+            body.printing-receipt .receipt-modal-header { display: none; }
+            body.printing-receipt .receipt-modal-content { overflow: visible; padding: 0; }
+            body.printing-receipt .receipt-paper.is-printing { position: fixed; inset: 0; max-width: none; margin: 0; border: 0; }
             .receipt-actions { display: none !important; }
             body.printing-receipt, body.printing-receipt .app-shell-content { display: block !important; width: auto; height: auto; overflow: visible !important; }
         }
@@ -342,6 +384,11 @@
             .receipt-title { font-size: 17px; }
             .receipt-reg strong { font-size: 12px; }
             .receipt-bottom { gap: 8px; }
+        }
+        @media (max-width: 520px) {
+            .receipt-modal-overlay { align-items: stretch; padding: 0; }
+            .receipt-modal-card { width: 100%; max-height: 100dvh; border-radius: 0; }
+            .receipt-modal-content { padding: 8px; }
         }
 
         .modal-overlay {
@@ -550,6 +597,7 @@
             .table-responsive table { min-width: 850px; }
         }
     </style>
+    <script src="./push-notifications.bundle.js" defer></script>
     <script src="./app-updater.js" defer></script>
 </head>
 <body>
@@ -803,6 +851,74 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="edit-transaction-modal" aria-hidden="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Edit Transaksi Buku Kas</h3>
+                <button type="button" class="btn-close-modal" data-close-edit-transaction aria-label="Tutup">&times;</button>
+            </div>
+            <form id="edit-transaction-form" novalidate>
+                <div class="modal-body">
+                    <div class="message" id="edit-transaction-alert" hidden></div>
+                    <div class="field">
+                        <label for="edit-transaction-type">Jenis Transaksi</label>
+                        <select id="edit-transaction-type" required>
+                            <option value="MASUK">Pemasukan</option>
+                            <option value="INFAQ">Infaq</option>
+                            <option value="KELUAR">Pengeluaran</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-date">Tanggal</label>
+                        <input id="edit-transaction-date" type="date" required>
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-category">Kategori</label>
+                        <input id="edit-transaction-category" type="text" maxlength="120" required>
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-donor">Nama Santri / Donatur</label>
+                        <input id="edit-transaction-donor" type="text" maxlength="120">
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-recipient">Penerima</label>
+                        <input id="edit-transaction-recipient" type="text" maxlength="120">
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-method">Metode Pembayaran</label>
+                        <select id="edit-transaction-method" required>
+                            <option value="Tunai">Tunai</option>
+                            <option value="Transfer">Transfer</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-amount">Nominal (Rp)</label>
+                        <input id="edit-transaction-amount" type="number" min="1" step="1" required>
+                    </div>
+                    <div class="field">
+                        <label for="edit-transaction-description">Keterangan</label>
+                        <textarea id="edit-transaction-description" maxlength="500"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn edit-delete-button" type="button" data-delete-transaction>Hapus Transaksi</button>
+                    <button class="btn btn-secondary" type="button" data-close-edit-transaction>Batal</button>
+                    <button class="btn btn-primary" type="submit" id="btn-save-edited-transaction">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="receipt-modal-overlay" id="receipt-modal" aria-hidden="true">
+        <section class="receipt-modal-card" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+            <header class="receipt-modal-header">
+                <h2 id="receipt-modal-title">Kwitansi Digital</h2>
+                <button type="button" class="btn-close-modal" data-close-receipt aria-label="Tutup kwitansi">&times;</button>
+            </header>
+            <div class="receipt-modal-content" id="receipt-modal-content"></div>
+        </section>
+    </div>
+
     <footer>
         <strong>© 2026 Manajemen Santri YAYASAN NUURU HIDAAYATIL QUR'AAN</strong> <br>Jln jend. AH Nasution Gg Jamaras 3 RT 003 / 001 Kel. Jatihandap Kec. Mandalajati Bandung 40195
     </footer>
@@ -897,7 +1013,7 @@
             const paymentStatus = isExpense ? "✓ DIBAYARKAN & TERVERIFIKASI" : "✓ LUNAS & TERVERIFIKASI";
             return `
                 <article class="receipt-paper">
-                    <p class="receipt-foundation">YAYASAN NUURU HIDAAYATIL QUR'AAN</p>
+                    <p class="receipt-foundation">MDTU NUURU HIDAAYATIL QUR'AAN</p>
                     <p class="receipt-address">Jl. Jend. AH Nasution, Gg. Jamaras 3, Jatihandap, Bandung 40195</p>
                     <section class="receipt-card">
                         <div class="receipt-topline">
@@ -910,7 +1026,7 @@
                         <div class="receipt-detail-row"><span>Untuk Pembayaran</span><strong>${escapeHtml(paymentDescription)}</strong></div>
                         <div class="receipt-bottom">
                             <div><span class="receipt-date-label">TANGGAL TRANSAKSI</span><strong class="receipt-date-value">${escapeHtml(transactionDate)}</strong><span class="receipt-status">${escapeHtml(paymentStatus)}</span></div>
-                            <div class="receipt-signature"><span class="receipt-signature-label">PENERIMA / BENDAHARA</span><strong>${escapeHtml(item.penerima || "Bendahara")}</strong><span class="receipt-signature-line"></span><small>Yayasan Nuuru Hidaayatil Qur'aan</small></div>
+                            <div class="receipt-signature"><span class="receipt-signature-label">PENERIMA / BENDAHARA</span><strong>${escapeHtml(item.penerima || "Bendahara")}</strong><span class="receipt-signature-line"></span><small>MDTU NUURU HIDAAYATIL QUR'AAN</small></div>
                         </div>
                     </section>
                 </article>
@@ -919,7 +1035,7 @@
                     <button class="btn btn-secondary" type="button" data-download-receipt>Unduh JPG</button>
                     <button class="btn btn-secondary" type="button" data-share-receipt>Bagikan JPG</button>
                     <a class="btn btn-secondary" data-whatsapp-link target="_blank" rel="noopener noreferrer">Buka WhatsApp (pilih penerima)</a>
-                    <button class="btn btn-secondary" type="button" data-close-receipt>Tutup Nota</button>
+                    <button class="btn btn-secondary" type="button" data-close-receipt>Tutup</button>
                 </div>`;
         }
 
@@ -1226,18 +1342,23 @@
                     }
 
                     const prefixNominal = item.jenis === "KELUAR" ? "- " : "+ ";
+                    const donorName = String(item.donatur || "-");
+                    const donorCell = donorName !== "-"
+                        ? `<button class="receipt-donor-link" type="button" data-receipt-id="${escapeHtml(item.id)}" aria-label="Buka struk digital ${escapeHtml(donorName)}">${escapeHtml(donorName)}</button>`
+                        : escapeHtml(donorName);
 
                     tr.innerHTML = `
                         <td>${index + 1}</td>
                         <td>${escapeHtml(item.tanggal)}</td>
                         <td><span class="badge-type ${badgeClass}">${jenisLabel}</span></td>
-                        <td><strong>${escapeHtml(item.donatur || "-")}</strong></td>
+                        <td>${donorCell}</td>
                         <td>${escapeHtml(item.penerima || item.kategori || "-")}</td>
                         <td>${escapeHtml(item.keterangan || "-")}<br><small class="payment-method-label">${item.metode === "Transfer" ? "TRANSFER · BANK / NON-CASH" : "CASH / TUNAI"}</small></td>
                         <td style="text-align: right;" class="${amountClass}">${prefixNominal}${formatRupiah(item.nominal)}</td>
                         <td style="text-align: center;">
-                            <button class="btn-action-receipt" type="button" data-receipt-id="${escapeHtml(item.id)}">Nota</button>
-                            <button class="btn-action-del" type="button" data-delete-id="${escapeHtml(item.id)}">Hapus</button>
+                            <button class="btn-action-edit" type="button" data-edit-id="${escapeHtml(item.id)}" aria-label="Edit atau hapus transaksi" title="Edit atau hapus transaksi">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                            </button>
                         </td>
                     `;
                     tbody.appendChild(tr);
@@ -1251,6 +1372,7 @@
             if (confirm("Apakah Anda yakin ingin menghapus transaksi ini?")) {
                 try {
                     await supabaseFetch(`buku_kas?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+                    closeEditTransactionModal();
                     renderKasTable(document.getElementById("search-input").value);
                     showGlobalAlert("Transaksi kas berhasil dihapus.", "success");
                 } catch (err) {
@@ -1259,21 +1381,71 @@
             }
         }
 
-        document.getElementById("kas-table-body").addEventListener("click", async function(event) {
+        const editTransactionModal = document.getElementById("edit-transaction-modal");
+        const editTransactionForm = document.getElementById("edit-transaction-form");
+        let activeEditButton = null;
+
+        function closeEditTransactionModal() {
+            editTransactionModal.classList.remove("active");
+            editTransactionModal.setAttribute("aria-hidden", "true");
+            if (activeEditButton?.isConnected) activeEditButton.focus();
+            activeEditButton = null;
+        }
+
+        function openEditTransactionModal(item, button) {
+            activeEditButton = button;
+            editTransactionModal.dataset.transactionId = item.id;
+            document.getElementById("edit-transaction-type").value = item.jenis || "MASUK";
+            document.getElementById("edit-transaction-date").value = item.tanggal || "";
+            document.getElementById("edit-transaction-category").value = item.kategori || "";
+            document.getElementById("edit-transaction-donor").value = item.donatur || "";
+            document.getElementById("edit-transaction-recipient").value = item.penerima || "";
+            document.getElementById("edit-transaction-method").value = item.metode === "Transfer" ? "Transfer" : "Tunai";
+            document.getElementById("edit-transaction-amount").value = Number(item.nominal) || "";
+            document.getElementById("edit-transaction-description").value = item.keterangan || "";
+            document.getElementById("edit-transaction-alert").hidden = true;
+            editTransactionModal.classList.add("active");
+            editTransactionModal.setAttribute("aria-hidden", "false");
+            editTransactionModal.querySelector("[data-close-edit-transaction]").focus();
+        }
+
+        const receiptModal = document.getElementById("receipt-modal");
+        const receiptModalContent = document.getElementById("receipt-modal-content");
+        let activeReceiptButton = null;
+
+        function closeDigitalReceiptModal() {
+            receiptModal.classList.remove("active");
+            receiptModal.setAttribute("aria-hidden", "true");
+            receiptModalContent.innerHTML = "";
+            if (activeReceiptButton?.isConnected) activeReceiptButton.focus();
+            activeReceiptButton = null;
+        }
+
+        document.addEventListener("click", async function(event) {
+            const closeEditButton = event.target.closest("[data-close-edit-transaction]");
+            if (closeEditButton) {
+                closeEditTransactionModal();
+                return;
+            }
+            const deleteEditButton = event.target.closest("[data-delete-transaction]");
+            if (deleteEditButton) {
+                await deleteTransaction(editTransactionModal.dataset.transactionId);
+                return;
+            }
             const printButton = event.target.closest("[data-print-receipt]");
             if (printButton) {
-                const receiptRow = printButton.closest(".receipt-row");
-                receiptRow.classList.add("is-printing");
+                const receiptPaper = printButton.closest(".receipt-modal-content").querySelector(".receipt-paper");
+                receiptPaper.classList.add("is-printing");
                 document.body.classList.add("printing-receipt");
                 window.print();
-                receiptRow.classList.remove("is-printing");
+                receiptPaper.classList.remove("is-printing");
                 document.body.classList.remove("printing-receipt");
                 return;
             }
             const downloadButton = event.target.closest("[data-download-receipt]");
             if (downloadButton) {
                 const item = cachedTransactions.find(transaction =>
-                    String(transaction.id) === downloadButton.closest(".receipt-row").dataset.transactionId);
+                    String(transaction.id) === receiptModal.dataset.transactionId);
                 if (!item) {
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
                     return;
@@ -1287,15 +1459,14 @@
             }
             const shareButton = event.target.closest("[data-share-receipt]");
             if (shareButton) {
-                const receiptRow = shareButton.closest(".receipt-row");
                 const item = cachedTransactions.find(transaction =>
-                    String(transaction.id) === receiptRow.dataset.transactionId);
+                    String(transaction.id) === receiptModal.dataset.transactionId);
                 if (!item) {
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
                     return;
                 }
                 try {
-                    const whatsappUrl = receiptRow.querySelector("[data-whatsapp-link]")?.href || "";
+                    const whatsappUrl = receiptModalContent.querySelector("[data-whatsapp-link]")?.href || "";
                     await shareReceiptJpg(item, whatsappUrl);
                 } catch (error) {
                     showGlobalAlert(error.message, "error");
@@ -1304,10 +1475,18 @@
             }
             const closeReceiptButton = event.target.closest("[data-close-receipt]");
             if (closeReceiptButton) {
-                const receiptRow = closeReceiptButton.closest(".receipt-row");
-                const transactionRow = receiptRow.previousElementSibling;
-                receiptRow.remove();
-                transactionRow.querySelector("[data-receipt-id]").textContent = "Nota";
+                closeDigitalReceiptModal();
+                return;
+            }
+            const editButton = event.target.closest("[data-edit-id]");
+            if (editButton) {
+                const item = cachedTransactions.find(transaction =>
+                    String(transaction.id) === editButton.dataset.editId);
+                if (!item) {
+                    showGlobalAlert("Data transaksi tidak ditemukan. Muat ulang halaman.", "error");
+                    return;
+                }
+                openEditTransactionModal(item, editButton);
                 return;
             }
             const receiptButton = event.target.closest("[data-receipt-id]");
@@ -1318,26 +1497,28 @@
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
                     return;
                 }
-                const currentRow = receiptButton.closest("tr");
-                const nextRow = currentRow.nextElementSibling;
-                if (nextRow?.classList.contains("receipt-row")) {
-                    nextRow.remove();
-                    receiptButton.textContent = "Nota";
-                    return;
-                }
-                document.querySelectorAll(".receipt-row").forEach(row => row.remove());
-                document.querySelectorAll("[data-receipt-id]").forEach(button => button.textContent = "Nota");
-                const receiptRow = document.createElement("tr");
-                receiptRow.className = "receipt-row";
-                receiptRow.dataset.transactionId = item.id;
-                receiptRow.innerHTML = `<td colspan="8">${openDigitalReceipt(item)}</td>`;
-                currentRow.after(receiptRow);
-                configureReceiptWhatsApp(item, receiptRow.querySelector("[data-whatsapp-link]"));
-                receiptButton.textContent = "Tutup Nota";
+                activeReceiptButton = receiptButton;
+                receiptModal.dataset.transactionId = item.id;
+                receiptModalContent.innerHTML = openDigitalReceipt(item);
+                receiptModal.classList.add("active");
+                receiptModal.setAttribute("aria-hidden", "false");
+                configureReceiptWhatsApp(item, receiptModalContent.querySelector("[data-whatsapp-link]"));
+                receiptModal.querySelector("[data-close-receipt]").focus();
                 return;
             }
-            const deleteButton = event.target.closest("[data-delete-id]");
-            if (deleteButton) deleteTransaction(deleteButton.dataset.deleteId);
+        });
+
+        editTransactionModal.addEventListener("click", function(event) {
+            if (event.target === editTransactionModal) closeEditTransactionModal();
+        });
+        receiptModal.addEventListener("click", function(event) {
+            if (event.target === receiptModal) closeDigitalReceiptModal();
+        });
+        document.addEventListener("keydown", function(event) {
+            if (event.key === "Escape") {
+                if (receiptModal.classList.contains("active")) closeDigitalReceiptModal();
+                if (editTransactionModal.classList.contains("active")) closeEditTransactionModal();
+            }
         });
 
         document.getElementById("month-filter").addEventListener("change", function(e) {
@@ -1416,6 +1597,48 @@
 
         document.querySelectorAll(".close-kas-modal").forEach(b => b.addEventListener("click", closeKasModal));
         document.querySelectorAll(".close-infaq-modal").forEach(b => b.addEventListener("click", closeInfaqModal));
+        editTransactionForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+            if (!this.reportValidity()) return;
+
+            const amount = Number(document.getElementById("edit-transaction-amount").value);
+            if (!Number.isSafeInteger(amount) || amount < 1) {
+                const alert = document.getElementById("edit-transaction-alert");
+                alert.textContent = "Nominal harus berupa angka bulat yang lebih besar dari 0.";
+                alert.className = "message error";
+                alert.hidden = false;
+                return;
+            }
+
+            const saveButton = document.getElementById("btn-save-edited-transaction");
+            saveButton.disabled = true;
+            const payload = {
+                jenis: document.getElementById("edit-transaction-type").value,
+                tanggal: document.getElementById("edit-transaction-date").value,
+                kategori: document.getElementById("edit-transaction-category").value.trim(),
+                donatur: document.getElementById("edit-transaction-donor").value.trim() || "-",
+                penerima: document.getElementById("edit-transaction-recipient").value.trim() || "-",
+                metode: document.getElementById("edit-transaction-method").value,
+                nominal: amount,
+                keterangan: document.getElementById("edit-transaction-description").value.trim(),
+            };
+            try {
+                await supabaseFetch(
+                    `buku_kas?id=eq.${encodeURIComponent(editTransactionModal.dataset.transactionId)}`,
+                    { method: "PATCH", body: payload },
+                );
+                closeEditTransactionModal();
+                await renderKasTable(document.getElementById("search-input").value);
+                showGlobalAlert("Transaksi berhasil diperbarui.", "success");
+            } catch (error) {
+                const alert = document.getElementById("edit-transaction-alert");
+                alert.textContent = getKasErrorMessage(error);
+                alert.className = "message error";
+                alert.hidden = false;
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
         document.getElementById("infaq-bulan").addEventListener("change", updateInfaqDescription);
         document.getElementById("infaq-tahun").addEventListener("change", updateInfaqDescription);
 
@@ -1443,10 +1666,21 @@
             };
 
             try {
-                await supabaseFetch("buku_kas", { method: "POST", body: payload });
+                const result = await supabaseFetch("buku_kas", { method: "POST", body: payload });
+                const savedItem = Array.isArray(result) ? result[0] : result;
                 closeKasModal();
                 renderKasTable();
-                showGlobalAlert("Transaksi berhasil disimpan. Nota digital tersedia pada tombol Nota di daftar transaksi.", "success");
+                showGlobalAlert("Transaksi berhasil disimpan. Buka struk digital dengan mengeklik nama donatur di daftar transaksi.", "success");
+                if (savedItem?.id) {
+                    try {
+                        const notification = await window.SifahmiPush.notifyTransaction(savedItem.id);
+                        if (!notification.sent || notification.failed) {
+                            showGlobalAlert("Transaksi tersimpan, tetapi sebagian atau seluruh notifikasi ponsel belum terkirim.", "error");
+                        }
+                    } catch (notificationError) {
+                        showGlobalAlert(`Transaksi tersimpan, tetapi notifikasi ponsel gagal dikirim: ${notificationError.message}`, "error");
+                    }
+                }
             } catch (err) {
                 showKasModalAlert(getKasErrorMessage(err), "error");
             } finally {
@@ -1487,10 +1721,24 @@
             };
 
             try {
-                await supabaseFetch("buku_kas", { method: "POST", body: payload });
+                const result = await supabaseFetch("buku_kas", { method: "POST", body: payload });
+                const savedItem = Array.isArray(result) ? result[0] : result;
                 closeInfaqModal();
                 renderKasTable();
-                showGlobalAlert(`Infaq ${santri} berhasil dicatat. Bukti penerimaan tersedia pada tombol Nota di daftar transaksi.`, "success");
+                showGlobalAlert(`Infaq ${santri} berhasil dicatat. Buka struk digital dengan mengeklik nama santri di daftar transaksi.`, "success");
+                if (savedItem?.id) {
+                    try {
+                        const notification = await window.SifahmiPush.notifyTransaction(savedItem.id);
+                        if (!notification.sent || notification.failed) {
+                            const message = notification.reason === "no_registered_devices"
+                                ? "Infaq tersimpan, tetapi belum ada perangkat Android terdaftar untuk menerima notifikasi. Buka aplikasi di perangkat penerima dan izinkan notifikasi."
+                                : "Infaq tersimpan, tetapi sebagian atau seluruh notifikasi ponsel belum terkirim.";
+                            showGlobalAlert(message, "error");
+                        }
+                    } catch (notificationError) {
+                        showGlobalAlert(`Infaq tersimpan, tetapi notifikasi ponsel gagal dikirim: ${notificationError.message}`, "error");
+                    }
+                }
             } catch (err) {
                 showInfaqModalAlert(getKasErrorMessage(err), "error");
             } finally {
