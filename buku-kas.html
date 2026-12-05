@@ -316,6 +316,9 @@
         .receipt-detail-row { display: grid; grid-template-columns: minmax(140px, .75fr) 1.25fr; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid #cbd5e1; }
         .receipt-detail-row > span { color: #475569; font-size: 12px; }
         .receipt-detail-row > strong { color: #1f2937; font-size: 13px; overflow-wrap: anywhere; }
+        .receipt-party-details { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+        .receipt-party-details > strong { color: #1f2937; font-size: 13px; overflow-wrap: anywhere; }
+        .receipt-party-details > small { color: #64748b; font-size: 11px; font-weight: 700; }
         .receipt-amount-badge { display: inline-flex; justify-self: start; padding: 7px 14px; border: 1px solid #a7e2d4; border-radius: 10px; background: #e9f8f3; color: #168f78 !important; font-size: 18px !important; }
         .receipt-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 30px; padding-top: 22px; border-top: 1px dashed #cbd5e1; }
         .receipt-date-label,.receipt-signature-label { color: #64748b; font-size: 10px; font-weight: 800; }
@@ -1011,6 +1014,9 @@
                 : String(item.donatur || "-").replace(/\s+\([^()]*\)\s*$/, "");
             const paymentDescription = item.keterangan || item.kategori || "-";
             const paymentStatus = isExpense ? "✓ DIBAYARKAN & TERVERIFIKASI" : "✓ LUNAS & TERVERIFIKASI";
+            const partyClass = !isExpense && item.kelas
+                ? `<small>Kelas: ${escapeHtml(item.kelas)}</small>`
+                : "";
             return `
                 <article class="receipt-paper">
                     <p class="receipt-foundation">MDTU NUURU HIDAAYATIL QUR'AAN</p>
@@ -1021,7 +1027,7 @@
                             <div class="receipt-reg">NO. REGISTRASI<strong>${escapeHtml(receiptNumber)}</strong></div>
                         </div>
                         <div class="receipt-rule"></div>
-                        <div class="receipt-detail-row"><span>${escapeHtml(partyLabel)}</span><strong>${escapeHtml(partyName || "-")}</strong></div>
+                        <div class="receipt-detail-row"><span>${escapeHtml(partyLabel)}</span><div class="receipt-party-details"><strong>${escapeHtml(partyName || "-")}</strong>${partyClass}</div></div>
                         <div class="receipt-detail-row"><span>Uang Sejumlah</span><strong class="receipt-amount-badge">${escapeHtml(formatRupiah(item.nominal))}</strong></div>
                         <div class="receipt-detail-row"><span>Untuk Pembayaran</span><strong>${escapeHtml(paymentDescription)}</strong></div>
                         <div class="receipt-bottom">
@@ -1066,29 +1072,29 @@
             return match ? match[1].trim() : "";
         }
 
-        async function configureReceiptWhatsApp(item, link) {
+        async function getSantriReceiptDetails(nis) {
+            const santri = await supabaseFetch(
+                `santri?select=kelas,no_hp&nis=eq.${encodeURIComponent(nis)}&limit=1`
+            );
+            return {
+                kelas: String(santri?.[0]?.kelas || "").trim(),
+                phone: String(santri?.[0]?.no_hp || "").replace(/\D/g, ""),
+            };
+        }
+
+        function configureReceiptWhatsApp(item, link, phone = "") {
             const message = receiptMessage(item);
             link.href = `https://wa.me/?text=${encodeURIComponent(message)}`;
             const nis = santriNisFromDonatur(item.donatur);
-            link.textContent = nis ? "Memuat nomor WhatsApp wali..." : "Buka WhatsApp (pilih penerima)";
+            link.textContent = "Buka WhatsApp (pilih penerima)";
             if (!nis) {
                 return;
             }
-            try {
-                const santri = await supabaseFetch(
-                    `santri?select=no_hp&nis=eq.${encodeURIComponent(nis)}&limit=1`
-                );
-                const phone = String(santri?.[0]?.no_hp || "").replace(/\D/g, "");
-                const whatsappPhone = phone.startsWith("0") ? `62${phone.slice(1)}` :
-                    phone.startsWith("8") ? `62${phone}` : phone;
-                if (whatsappPhone) {
-                    link.href = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(message)}`;
-                    link.textContent = "Chat WhatsApp Wali";
-                } else {
-                    link.textContent = "Buka WhatsApp (pilih penerima)";
-                }
-            } catch (error) {
-                showGlobalAlert(`Nomor WhatsApp wali tidak dapat dimuat: ${error.message}`, "error");
+            const whatsappPhone = phone.startsWith("0") ? `62${phone.slice(1)}` :
+                phone.startsWith("8") ? `62${phone}` : phone;
+            if (whatsappPhone) {
+                link.href = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(message)}`;
+                link.textContent = "Chat WhatsApp Wali";
             }
         }
 
@@ -1412,6 +1418,7 @@
         const receiptModal = document.getElementById("receipt-modal");
         const receiptModalContent = document.getElementById("receipt-modal-content");
         let activeReceiptButton = null;
+        let activeReceiptItem = null;
 
         function closeDigitalReceiptModal() {
             receiptModal.classList.remove("active");
@@ -1419,6 +1426,7 @@
             receiptModalContent.innerHTML = "";
             if (activeReceiptButton?.isConnected) activeReceiptButton.focus();
             activeReceiptButton = null;
+            activeReceiptItem = null;
         }
 
         document.addEventListener("click", async function(event) {
@@ -1444,7 +1452,7 @@
             }
             const downloadButton = event.target.closest("[data-download-receipt]");
             if (downloadButton) {
-                const item = cachedTransactions.find(transaction =>
+                const item = activeReceiptItem || cachedTransactions.find(transaction =>
                     String(transaction.id) === receiptModal.dataset.transactionId);
                 if (!item) {
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
@@ -1459,7 +1467,7 @@
             }
             const shareButton = event.target.closest("[data-share-receipt]");
             if (shareButton) {
-                const item = cachedTransactions.find(transaction =>
+                const item = activeReceiptItem || cachedTransactions.find(transaction =>
                     String(transaction.id) === receiptModal.dataset.transactionId);
                 if (!item) {
                     showGlobalAlert("Data transaksi untuk nota tidak ditemukan. Muat ulang halaman.", "error");
@@ -1498,11 +1506,24 @@
                     return;
                 }
                 activeReceiptButton = receiptButton;
+                let receiptItem = item;
+                let studentPhone = "";
+                const nis = santriNisFromDonatur(item.donatur);
+                if (nis && item.jenis !== "KELUAR") {
+                    try {
+                        const details = await getSantriReceiptDetails(nis);
+                        receiptItem = { ...item, kelas: details.kelas };
+                        studentPhone = details.phone;
+                    } catch (error) {
+                        showGlobalAlert(`Kelas santri tidak dapat dimuat: ${error.message}`, "error");
+                    }
+                }
+                activeReceiptItem = receiptItem;
                 receiptModal.dataset.transactionId = item.id;
-                receiptModalContent.innerHTML = openDigitalReceipt(item);
+                receiptModalContent.innerHTML = openDigitalReceipt(receiptItem);
                 receiptModal.classList.add("active");
                 receiptModal.setAttribute("aria-hidden", "false");
-                configureReceiptWhatsApp(item, receiptModalContent.querySelector("[data-whatsapp-link]"));
+                configureReceiptWhatsApp(item, receiptModalContent.querySelector("[data-whatsapp-link]"), studentPhone);
                 receiptModal.querySelector("[data-close-receipt]").focus();
                 return;
             }
