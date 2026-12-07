@@ -8,6 +8,7 @@
     <!-- Chart.js via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="./app-notifications.js" defer></script>
+    <script src="./push-notifications.bundle.js" defer></script>
     <style>
         :root {
             color-scheme: light;
@@ -437,6 +438,7 @@
         .report-subsection > h4 { margin-bottom: 12px; font-size: 15px; }
         .report-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
         .monthly-attendance-chart-grid { grid-template-columns: minmax(0, 1fr); }
+        .finance-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .report-panel { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
         .report-panel h5 { margin-bottom: 4px; font-size: 12px; }
         .report-panel > p { margin-bottom: 10px; color: var(--muted); font-size: 10px; }
@@ -475,6 +477,9 @@
         .finance-table th, .finance-table td { padding: 8px 7px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
         .finance-table th { background: #f8fafc; color: #475569; font-size: 9px; text-transform: uppercase; }
         .finance-table td.amount, .finance-table th.amount { text-align: right; white-space: nowrap; }
+        .finance-pie-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px 12px; margin-top: 4px; color: #334155; font-size: 10px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .finance-pie-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .finance-pie-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: 0 0 9px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .report-no-data { padding: 20px 10px; color: var(--muted); text-align: center; font-size: 11px; }
 
         .status-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; margin-top: 10px; }
@@ -587,14 +592,51 @@
             #monthly-reports { display: block !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
             #monthly-reports .report-controls { display: none !important; }
             #monthly-reports .report-status { margin-bottom: 8px; }
-            .report-subsection { break-inside: auto; page-break-inside: auto; }
+            .report-subsection { break-inside: avoid; page-break-inside: avoid; }
+            .attendance-report-section,
+            .finance-report-section {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            .attendance-calendar-block,
+            .finance-report-section {
+                break-before: page;
+                page-break-before: always;
+            }
+            .finance-chart-panel { break-inside: avoid; page-break-inside: avoid; }
             .report-chart-grid { grid-template-columns: 1fr 1fr !important; }
             .monthly-attendance-chart-grid { grid-template-columns: 1fr !important; }
+            .finance-report-grid { grid-template-columns: 1fr 1fr !important; }
+            .finance-report-grid { gap: 8px; }
+            .finance-summary-grid { gap: 6px; }
             .report-panel { break-inside: avoid; page-break-inside: avoid; }
-            .finance-details-panel { break-inside: auto; page-break-inside: auto; }
+            .finance-details-panel { break-inside: avoid; page-break-inside: avoid; }
             .finance-table thead { display: table-header-group; }
             .finance-table tr { break-inside: avoid; page-break-inside: avoid; }
             .report-chart-container { height: 220px !important; }
+            .finance-pie-container {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                height: 150px !important;
+                min-height: 150px !important;
+                overflow: visible !important;
+            }
+            .finance-pie-container canvas {
+                display: block !important;
+                width: 150px !important;
+                height: 150px !important;
+                max-width: 150px !important;
+                max-height: 150px !important;
+                margin: 0 auto !important;
+            }
+            .finance-pie-legend {
+                display: flex !important;
+                visibility: visible !important;
+                position: relative !important;
+                z-index: 1 !important;
+                font-size: 10px !important;
+            }
             .attendance-register-list { gap: 0; }
             .attendance-register-sheet { padding: 0; border: 0; border-radius: 0; break-inside: avoid; page-break-inside: avoid; }
             .attendance-register-sheet:not(:last-child) { break-after: page; page-break-after: always; }
@@ -609,7 +651,7 @@
             .attendance-register-table .register-weekday { font-size: 6px; }
             .attendance-register-footer { margin-top: 7px; }
             .attendance-register-signature strong { min-height: 25px; padding-top: 13px; }
-            .finance-table th, .finance-table td { padding: 5px; }
+            .finance-table th, .finance-table td { padding: 3px 4px; }
         }
     </style>
     <script src="./app-updater.js" defer></script>
@@ -860,12 +902,12 @@
                                 <option value="">Memuat kelas...</option>
                             </select>
                         </label>
-                        <button class="report-print-button" id="download-monthly-report" type="button">Cetak / Simpan PDF (Landscape)</button>
+                        <button class="report-print-button" id="download-monthly-report" type="button">Cetak Laporan / Simpan PDF</button>
                     </div>
                 </div>
                 <p class="report-status" id="monthly-report-status" role="status" aria-live="polite">Memuat laporan...</p>
 
-                <section class="report-subsection">
+                <section class="report-subsection attendance-report-section">
                     <h4>Laporan Absensi</h4>
                     <div class="report-chart-grid monthly-attendance-chart-grid">
                         <article class="report-panel">
@@ -874,12 +916,14 @@
                             <div class="report-chart-container"><canvas id="monthly-attendance-chart" aria-label="Grafik kehadiran harian"></canvas></div>
                         </article>
                     </div>
-                    <h5 style="margin-top: 16px;">Kalender Presensi Santri</h5>
-                    <p style="margin: 4px 0 0; color: var(--muted); font-size: 10px;">Status harian dan rekap per santri mengikuti kelas yang dipilih.</p>
-                    <div class="attendance-register-list" id="attendance-register-list"></div>
+                    <div class="attendance-calendar-block">
+                        <h5 style="margin-top: 16px;">Kalender Presensi Santri</h5>
+                        <p style="margin: 4px 0 0; color: var(--muted); font-size: 10px;">Status harian dan rekap per santri mengikuti kelas yang dipilih.</p>
+                        <div class="attendance-register-list" id="attendance-register-list"></div>
+                    </div>
                 </section>
 
-                <section class="report-subsection">
+                <section class="report-subsection finance-report-section">
                     <h4>Laporan Keuangan</h4>
                     <div class="finance-summary-grid">
                         <div class="finance-stat income"><span>Pemasukan Kas</span><strong id="report-income-total">Rp 0</strong></div>
@@ -887,19 +931,24 @@
                         <div class="finance-stat expense"><span>Pengeluaran</span><strong id="report-expense-total">Rp 0</strong></div>
                         <div class="finance-stat"><span>Surplus / Defisit</span><strong id="report-net-total">Rp 0</strong></div>
                     </div>
-                    <div class="report-chart-grid" style="margin-top: 14px;">
-                        <article class="report-panel">
-                            <h5>Grafik Keuangan Harian</h5>
-                            <p>Perbandingan pemasukan kas, infaq, dan pengeluaran.</p>
-                            <div class="report-chart-container"><canvas id="monthly-finance-chart" aria-label="Grafik keuangan harian"></canvas></div>
-                        </article>
+                    <div class="report-chart-grid finance-report-grid" style="margin-top: 14px;">
                         <article class="report-panel finance-details-panel">
                             <h5>Rincian Transaksi Bulan Ini</h5>
                             <div class="finance-table-wrap">
                                 <table class="finance-table">
-                                    <thead><tr><th>Tanggal</th><th>Jenis</th><th>Kategori / Uraian</th><th>Pihak</th><th class="amount">Nominal</th></tr></thead>
-                                    <tbody id="monthly-finance-rows"><tr><td class="report-no-data" colspan="5">Memuat transaksi...</td></tr></tbody>
+                                    <thead><tr><th>Tanggal</th><th>Des</th><th>Pihak</th><th class="amount">Nominal</th></tr></thead>
+                                    <tbody id="monthly-finance-rows"><tr><td class="report-no-data" colspan="4">Memuat transaksi...</td></tr></tbody>
                                 </table>
+                            </div>
+                        </article>
+                        <article class="report-panel finance-chart-panel">
+                            <h5>Grafik Keuangan Bulan Ini</h5>
+                            <p>Komposisi total transaksi dari rincian bulan yang dipilih.</p>
+                            <div class="report-chart-container finance-pie-container"><canvas id="monthly-finance-chart" aria-label="Grafik pie keuangan bulan ini"></canvas></div>
+                            <div class="finance-pie-legend" aria-label="Keterangan grafik keuangan">
+                                <span><i style="background:#27ae60"></i>Pemasukan Kas</span>
+                                <span><i style="background:#3b82f6"></i>Infaq</span>
+                                <span><i style="background:#ef4444"></i>Pengeluaran</span>
                             </div>
                         </article>
                     </div>
@@ -1350,6 +1399,13 @@
                 .toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
         }
 
+        function formatReportParty(value) {
+            return String(value || "-")
+                .replace(/\s*\([^)]*\)\s*$/, "")
+                .replace(/\s*-\s*NIS[:\s].*$/i, "")
+                .trim() || "-";
+        }
+
         function getAttendanceStatus(value) {
             const normalized = String(value || "").trim().toLowerCase();
             return attendanceStatuses.find(status => status.toLowerCase() === normalized) || "";
@@ -1659,11 +1715,6 @@
 
         function renderMonthlyFinance(records, year, month, days) {
             const totals = { "Pemasukan Kas": 0, "Infaq": 0, "Pengeluaran": 0 };
-            const dailyAmounts = {
-                "Pemasukan Kas": Array(days).fill(0),
-                "Infaq": Array(days).fill(0),
-                "Pengeluaran": Array(days).fill(0),
-            };
             records.forEach(item => {
                 const type = classifyFinanceType(item.jenis);
                 const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(item.tanggal || ""));
@@ -1671,8 +1722,6 @@
                 if (!type || !match || !Number.isFinite(amount)
                     || Number(match[1]) !== year || Number(match[2]) !== month) return;
                 totals[type] += amount;
-                const day = Number(match[3]);
-                if (day >= 1 && day <= days) dailyAmounts[type][day - 1] += amount;
             });
 
             document.getElementById("report-income-total").textContent = formatRupiah(totals["Pemasukan Kas"]);
@@ -1684,26 +1733,27 @@
 
             if (monthlyFinanceChartInstance) monthlyFinanceChartInstance.destroy();
             monthlyFinanceChartInstance = new Chart(document.getElementById("monthly-finance-chart").getContext("2d"), {
-                type: "bar",
+                type: "pie",
                 data: {
-                    labels: Array.from({ length: days }, (_, index) => String(index + 1)),
+                    labels: ["Pemasukan Kas", "Infaq", "Pengeluaran"],
                     datasets: [
-                        { label: "Pemasukan Kas", data: dailyAmounts["Pemasukan Kas"], backgroundColor: "#27ae60", borderRadius: 3 },
-                        { label: "Infaq", data: dailyAmounts.Infaq, backgroundColor: "#3b82f6", borderRadius: 3 },
-                        { label: "Pengeluaran", data: dailyAmounts.Pengeluaran, backgroundColor: "#ef4444", borderRadius: 3 },
+                        {
+                            data: [totals["Pemasukan Kas"], totals.Infaq, totals["Pengeluaran"]],
+                            backgroundColor: ["#27ae60", "#3b82f6", "#ef4444"],
+                            borderColor: "#ffffff",
+                            borderWidth: 2,
+                        },
                     ],
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    interaction: { mode: "index", intersect: false },
-                    plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 9 } } } },
-                    scales: {
-                        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 16 } },
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: value => new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(value),
+                    radius: "85%",
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: context => `${context.label}: ${formatRupiah(context.raw || 0)}`,
                             },
                         },
                     },
@@ -1716,7 +1766,7 @@
                 const row = tbody.insertRow();
                 const cell = row.insertCell();
                 cell.className = "report-no-data";
-                cell.colSpan = 5;
+                cell.colSpan = 4;
                 cell.textContent = "Belum ada transaksi pada bulan ini.";
                 return;
             }
@@ -1728,9 +1778,8 @@
                     : item.donatur;
                 [
                     formatReportDate(item.tanggal),
-                    type || String(item.jenis || "-"),
                     item.keterangan || item.kategori || "-",
-                    party || "-",
+                    formatReportParty(party),
                 ].forEach(value => {
                     const cell = row.insertCell();
                     cell.textContent = String(value);
@@ -1826,7 +1875,16 @@
             reportMonthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
             reportMonthInput.addEventListener("change", loadMonthlyReport);
             document.getElementById("report-class").addEventListener("change", loadMonthlyReport);
-            document.getElementById("download-monthly-report").addEventListener("click", () => window.print());
+            const printReportButton = document.getElementById("download-monthly-report");
+            const originalDocumentTitle = document.title;
+            printReportButton.addEventListener("click", () => {
+                const range = getMonthDateRange(reportMonthInput.value);
+                document.title = `Laporan Bulanan - ${formatReportMonth(range.year, range.month)}`;
+                window.print();
+            });
+            window.addEventListener("afterprint", () => {
+                document.title = originalDocumentTitle;
+            });
 
             loadSantriSummary();
             loadKasSummary();
