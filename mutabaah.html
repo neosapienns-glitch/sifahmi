@@ -459,22 +459,29 @@
             },
             "Mubtadi 1": {
                 "Senin": [
-                    { id: "hafalan", nama: "Hafalan Al-Qur'an (Sabaq)", tipe: "nilai_catatan" },
+                    { id: "sabaq", nama: "Hafalan Al-Qur'an (Sabaq / Setoran Hafalan)", tipe: "nilai_catatan" },
+                    { id: "murojaah_hafalan", nama: "Murojaah Hafalan (Sabqi / Manzil)", tipe: "nilai_catatan" },
                     { id: "tilawah", nama: "Tilawah Al-Qur'an", tipe: "nilai_catatan" }
                 ],
                 "Selasa": [
-                    { id: "hafalan", nama: "Hafalan Al-Qur'an (Sabaq)", tipe: "nilai_catatan" },
+                    { id: "sabaq", nama: "Hafalan Al-Qur'an (Sabaq / Setoran Hafalan)", tipe: "nilai_catatan" },
+                    { id: "murojaah_hafalan", nama: "Murojaah Hafalan (Sabqi / Manzil)", tipe: "nilai_catatan" },
                     { id: "kitabah_sambung", nama: "Menulis Huruf Sambung", tipe: "nilai_catatan" }
                 ],
                 "Rabu": [
-                    { id: "hafalan", nama: "Hafalan Al-Qur'an (Sabaq)", tipe: "nilai_catatan" },
+                    { id: "sabaq", nama: "Hafalan Al-Qur'an (Sabaq / Setoran Hafalan)", tipe: "nilai_catatan" },
+                    { id: "murojaah_hafalan", nama: "Murojaah Hafalan (Sabqi / Manzil)", tipe: "nilai_catatan" },
                     { id: "tilawah", nama: "Tilawah Al-Qur'an", tipe: "nilai_catatan" }
                 ],
                 "Kamis": [
-                    { id: "hafalan", nama: "Hafalan Al-Qur'an (Sabaq)", tipe: "nilai_catatan" },
-                    { id: "murajaah", nama: "Murajaah (Sabqi / Manzil)", tipe: "nilai_catatan" }
+                    { id: "sabaq", nama: "Hafalan Al-Qur'an (Sabaq / Setoran Hafalan)", tipe: "nilai_catatan" },
+                    { id: "murojaah_hafalan", nama: "Murojaah Hafalan (Sabqi / Manzil)", tipe: "nilai_catatan" }
                 ],
-                "Jumat": [{ id: "adab_jumat", nama: "Adab & Amalan Barokah Jumat", tipe: "nilai_catatan" }]
+                "Jumat": [
+                    { id: "sabaq", nama: "Hafalan Al-Qur'an (Sabaq / Setoran Hafalan)", tipe: "nilai_catatan" },
+                    { id: "murojaah_hafalan", nama: "Murojaah Hafalan (Sabqi / Manzil)", tipe: "nilai_catatan" },
+                    { id: "adab_jumat", nama: "Adab & Amalan Barokah Jumat", tipe: "nilai_catatan" }
+                ]
             },
             "Mubtadi 2": {
                 "Senin": [{ id: "qiroah_kitabah_abu", nama: "Qiro'ah + Kitabah (Buku Warna Abu)", tipe: "nilai_catatan" }],
@@ -617,11 +624,21 @@
                         </div>
                     `;
                 } else {
+                    const materiLabel = subj.id === "sabaq"
+                        ? "Surat/Ayat yang disetorkan"
+                        : subj.id === "murojaah_hafalan"
+                            ? "Surat/Ayat yang dimurojaah"
+                            : "Pencapaian / Halaman / Surat";
+                    const materiPlaceholder = subj.id === "sabaq"
+                        ? "Contoh: Al-Baqarah ayat 1-5"
+                        : subj.id === "murojaah_hafalan"
+                            ? "Contoh: Juz / surat / ayat yang diulang"
+                            : "Ketik rincian materi...";
                     html += `
                         <div class="row-grid">
                             <div class="field-group">
-                                <label>Pencapaian / Halaman / Surat</label>
-                                <input type="text" id="materi_${subj.id}" placeholder="Ketik rincian materi...">
+                                <label>${materiLabel}</label>
+                                <input type="text" id="materi_${subj.id}" placeholder="${materiPlaceholder}">
                             </div>
                             <div class="field-group">
                                 <label>Nilai (0-100)</label>
@@ -819,16 +836,51 @@
                     if (item.kehadiran === "Izin") presenceBadge = "presence-izin";
                     if (item.kehadiran === "Alpa") presenceBadge = "presence-alpa";
 
-                    div.innerHTML = `
-                        <div class="history-header">
-                            <span class="history-date">${item.tanggal}</span>
-                            <span class="badge-presence ${presenceBadge}">${item.kehadiran}</span>
-                        </div>
-                        <div style="font-size: 12px; color: var(--muted); line-height: 1.5;">
-                            ${item.sabaq_surat ? `<strong>[Sabaq]</strong> ${item.sabaq_surat} (${item.sabaq_baris || 0} B)<br>` : ''}
-                            ${item.tahsin_catatan ? item.tahsin_catatan : ''}
-                        </div>
-                    `;
+                    const header = document.createElement("div");
+                    header.className = "history-header";
+                    const date = document.createElement("span");
+                    date.className = "history-date";
+                    date.textContent = item.tanggal || "Tanggal tidak tersedia";
+                    const presence = document.createElement("span");
+                    presence.className = `badge-presence ${presenceBadge}`;
+                    presence.textContent = item.kehadiran || "Belum tercatat";
+                    header.append(date, presence);
+                    div.append(header);
+
+                    const content = document.createElement("div");
+                    content.style.cssText = "font-size:12px;color:var(--muted);line-height:1.65;";
+
+                    if (item.sabaq_surat) {
+                        const sabaq = document.createElement("div");
+                        const sabaqLabel = document.createElement("strong");
+                        sabaqLabel.textContent = "[Sabaq] ";
+                        sabaq.append(sabaqLabel, document.createTextNode(
+                            `${item.sabaq_surat} (${item.sabaq_baris || 0} B)`
+                        ));
+                        content.append(sabaq);
+                    }
+
+                    if (item.tahsin_catatan) {
+                        const tematik = document.createElement("div");
+                        tematik.style.marginTop = item.sabaq_surat ? "7px" : "0";
+                        const tematikLabel = document.createElement("strong");
+                        tematikLabel.textContent = "Pelajaran Harian Tematik:";
+                        tematik.append(tematikLabel);
+
+                        const lessons = String(item.tahsin_catatan)
+                            .split(/\s*\|\s*/)
+                            .map(text => text.trim())
+                            .filter(Boolean);
+                        lessons.forEach((lesson, index) => {
+                            const lessonLine = document.createElement("div");
+                            lessonLine.style.marginTop = "4px";
+                            lessonLine.textContent = `${index + 1}. ${lesson}`;
+                            tematik.append(lessonLine);
+                        });
+                        content.append(tematik);
+                    }
+
+                    div.append(content);
                     container.appendChild(div);
                 });
             } catch (err) {
